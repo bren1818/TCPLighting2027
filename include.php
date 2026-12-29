@@ -221,31 +221,41 @@ function probeLightingBridges($candidateIPs, $port = null, $timeoutMs = null){
 	return $found;
 }
 
+function readLightingBridgeIPFile($file){
+	if( ! is_file($file) || ! is_readable($file) ){
+		return false;
+	}
+	$contents = @file_get_contents($file);
+	if( $contents === false ){
+		return false;
+	}
+	$parts = preg_split('/\r\n|\r|\n/', trim($contents));
+	$ip = isset($parts[0]) ? trim($parts[0]) : '';
+	return $ip !== '' ? $ip : false;
+}
+
+function saveLightingBridgeIP($file, $ip){
+	@file_put_contents($file, $ip.PHP_EOL, LOCK_EX);
+}
+
+function isValidLightingBridgeIP($ip, $port = null){
+	if( ! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ){
+		return false;
+	}
+	$found = probeLightingBridges(array($ip), $port);
+	return ! empty($found);
+}
+
 function discoverLightingBridge($port = null, $useCache = true){
 	if( $port === null ){ $port = LIGHTING_BRIDGE_PORT; }
-	
-	//set CachFile to local
-	$cacheFile = defined('BRIDGE_DISCOVERY_CACHE_FILE') ? BRIDGE_DISCOVERY_CACHE_FILE : sys_get_temp_dir() . DIRECTORY_SEPARATOR . "tcplighting_bridge.cache";
-	$cacheTtl = defined('BRIDGE_DISCOVERY_CACHE_TTL') ? BRIDGE_DISCOVERY_CACHE_TTL : 300;
 
-	//Try the previously discovered IP first so normal requests don't rescan the network
-	if( $useCache && is_readable($cacheFile) ){
-		$cacheData = explode("\n", trim(@file_get_contents($cacheFile)));
-		$cachedIP = trim($cacheData[0]);
-		$cachedAt = isset($cacheData[1]) ? (int)$cacheData[1] : 0;
+	$cacheFile = defined('BRIDGE_DISCOVERY_CACHE_FILE') ? BRIDGE_DISCOVERY_CACHE_FILE : dirname(__FILE__) . DIRECTORY_SEPARATOR . "tcp.ip";
 
-		if( filter_var($cachedIP, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ){
-			if( time() - $cachedAt < $cacheTtl ){
-				return $cachedIP;
-			}
-			$openIPs = findHostsWithOpenPort(array($cachedIP), $port);
-			if( ! empty($openIPs) ){
-				$found = probeLightingBridges($openIPs, $port);
-				if( ! empty($found) ){
-					@file_put_contents($cacheFile, $found[0]."\n".time(), LOCK_EX);
-					return $found[0];
-				}
-			}
+	//Use the cached tcp.ip only when it still resolves to the lighting bridge.
+	if( $useCache ){
+		$cachedIP = readLightingBridgeIPFile($cacheFile);
+		if( $cachedIP !== false && isValidLightingBridgeIP($cachedIP, $port) ){
+			return $cachedIP;
 		}
 	}
 
@@ -268,7 +278,7 @@ function discoverLightingBridge($port = null, $useCache = true){
 	$found = probeLightingBridges($openIPs, $port);
 	if( ! empty($found) ){
 		$ip = $found[0];
-		@file_put_contents($cacheFile, $ip."\n".time(), LOCK_EX);
+		saveLightingBridgeIP($cacheFile, $ip);
 		APILog('Bridge IP Found at: '.$ip);
 		return $ip;
 	}
@@ -282,24 +292,41 @@ function getLightingBridgeIP($forceRediscover = false){
 		return $resolvedIP;
 	}
 
-	$configuredIP = trim(LIGTHING_BRIDGE_IP);
-	$isAuto = ($configuredIP === '' || strtolower($configuredIP) === 'auto' || ! filter_var($configuredIP, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4));
+	$port = LIGHTING_BRIDGE_PORT;
+	$cacheFile = defined('BRIDGE_DISCOVERY_CACHE_FILE') ? BRIDGE_DISCOVERY_CACHE_FILE : dirname(__FILE__) . DIRECTORY_SEPARATOR . "tcp.ip";
 
-	if( ! $isAuto ){
+	//Use the configured IP when it is a valid lighting bridge.
+	$configuredIP = trim((string)LIGTHING_BRIDGE_IP);
+	if( $configuredIP !== '' && strtolower($configuredIP) !== 'auto' && isValidLightingBridgeIP($configuredIP, $port) ){
+		saveLightingBridgeIP($cacheFile, $configuredIP);
 		return $resolvedIP = $configuredIP;
 	}
 
-	$resolvedIP = discoverLightingBridge(LIGHTING_BRIDGE_PORT, ! $forceRediscover);
-	return $resolvedIP;
+	//Fall back to tcp.ip when it exists and still points at the lighting bridge.
+	if( ! $forceRediscover ){
+		$cachedIP = readLightingBridgeIPFile($cacheFile);
+		if( $cachedIP !== false && isValidLightingBridgeIP($cachedIP, $port) ){
+			return $resolvedIP = $cachedIP;
+		}
+	}
+
+	//Otherwise discover the bridge and overwrite tcp.ip when one is found.
+	$discoveredIP = discoverLightingBridge($port, false);
+	if( $discoveredIP !== false ){
+		saveLightingBridgeIP($cacheFile, $discoveredIP);
+		return $resolvedIP = $discoveredIP;
+	}
+
+	return $resolvedIP = false;
 }
 
 function getCurlReturn($postDataString){
-	#$bridgeIP = getLightingBridgeIP();
-	#if( ! $bridgeIP ){
-	#		return false;
-	#}
+	$bridgeIP = getLightingBridgeIP();
+	if( ! $bridgeIP ){
+		return false;
+	}
 
-	$URL = SCHEME."://".LIGTHING_BRIDGE_IP.":".LIGHTING_BRIDGE_PORT."/gwr/gop.php";
+	$URL = SCHEME."://".$bridgeIP.":".LIGHTING_BRIDGE_PORT."/gwr/gop.php";
 	
 	$ch = curl_init();
 	curl_setopt($ch, CURLOPT_URL, $URL);
@@ -411,7 +438,39 @@ if( ! file_exists(LOG_DIR)  ){
 
 function APILog($string){
 	if( LOG_API_CALLS == 1 ){
-		file_put_contents(  LOG_DIR . DIRECTORY_SEPARATOR . "API-Request.log", date('Y-m-d H:i:s '). $string . "\n", FILE_APPEND | LOCK_EX);
+		$logFile = LOG_DIR . DIRECTORY_SEPARATOR . "API-Request.log";
+		$line = date('Y-m-d H:i:s ') . $string;
+		$cutoff = strtotime('-1 month');
+
+		$handle = @fopen($logFile, 'c+');
+		if( $handle ){
+			if( flock($handle, LOCK_EX) ){
+				$contents = stream_get_contents($handle);
+				$kept = array();
+				if( is_string($contents) && $contents !== '' ){
+					$lines = preg_split('/\r\n|\r|\n/', $contents);
+					foreach( $lines as $existingLine ){
+						if( $existingLine === '' ){
+							continue;
+						}
+						//Keep only entries from the last month (rolling log).
+						if( preg_match('/^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})/', $existingLine, $matches) ){
+							$timestamp = strtotime($matches[1]);
+							if( $timestamp !== false && $timestamp >= $cutoff ){
+								$kept[] = $existingLine;
+							}
+						}
+					}
+				}
+				$kept[] = $line;
+				ftruncate($handle, 0);
+				rewind($handle);
+				fwrite($handle, implode(PHP_EOL, $kept) . PHP_EOL);
+				fflush($handle);
+				flock($handle, LOCK_UN);
+			}
+			fclose($handle);
+		}
 	}
 }
 

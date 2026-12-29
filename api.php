@@ -30,11 +30,11 @@
 	
 	try {
 		
-		$state = $bridge->getState();
+		
 		
 		if($function === 'getState'){
 			header('Content-Type: application/json');
-			
+			$state = $bridge->getState();
 			echo json_encode($state);
 			exit;
 		}

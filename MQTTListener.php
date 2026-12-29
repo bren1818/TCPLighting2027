@@ -53,9 +53,10 @@
  *     php MQTTListener.php --start    start the broker in the background
  *     php MQTTListener.php --stop     stop a background broker
  *
- * All MQTT_* constants below can be overridden by defining them in
- * config.inc.php before this script runs. For Apache reverse proxy setup see
- * README.md or the troubleshooting section on the stopped status page.
+ * All MQTT_* constants below are read from the .env file (or can be
+ * overridden by defining them before this script runs). For Apache reverse
+ * proxy setup see README.md or the troubleshooting section on the stopped
+ * status page.
  *
  */
 
@@ -66,35 +67,39 @@ include "include.php";
  * Configuration defaults
  * ---------------------------------------------------------------------- */
 
-if( ! defined('MQTT_BROKER_NAME') )		define('MQTT_BROKER_NAME', 'TCP Lighting MQTT Broker');
-if( ! defined('MQTT_WS_HOST') )			define('MQTT_WS_HOST', '127.0.0.1');	//bind address of the broker worker (localhost only, Apache proxies to it)
-if( ! defined('MQTT_WS_PORT') )			define('MQTT_WS_PORT', 8090);			//keep in sync with the .htaccess proxy rule
-if( ! defined('MQTT_WS_PATH') )			define('MQTT_WS_PATH', '/mqtt');		//path the worker answers on
-if( ! defined('MQTT_WS_PUBLIC_PATH') )	define('MQTT_WS_PUBLIC_PATH', '/MQTTListener.php'); //path clients use through Apache
-if( ! defined('MQTT_HA_PORT') )			define('MQTT_HA_PORT', 1883);				//Apache port for MQTT-over-WebSocket, used by Home Assistant (see httpd.conf: Listen 1883)
-if( ! defined('MQTT_USERNAME') )		define('MQTT_USERNAME', '');			//empty = allow anonymous MQTT clients
-if( ! defined('MQTT_PASSWORD') )		define('MQTT_PASSWORD', '');
-if( ! defined('MQTT_TOPIC_PREFIX') )	define('MQTT_TOPIC_PREFIX', 'tcplighting');
-if( ! defined('MQTT_MAX_CLIENTS') )		define('MQTT_MAX_CLIENTS', 32);			//Apache needs one worker per open WebSocket connection
-if( ! defined('MQTT_MAX_PACKET_SIZE') )	define('MQTT_MAX_PACKET_SIZE', 1048576);	//1 MB
-if( ! defined('MQTT_PUBLISH_RESULT') )	define('MQTT_PUBLISH_RESULT', 1);
-if( ! defined('MQTT_DEBUG') )			define('MQTT_DEBUG', 1);
-if( ! defined('MQTT_DISCOVERY_ENABLED') )	define('MQTT_DISCOVERY_ENABLED', 1);		//publish Home Assistant MQTT discovery configs
-if( ! defined('MQTT_DISCOVERY_PREFIX') )		define('MQTT_DISCOVERY_PREFIX', 'homeassistant');
-if( ! defined('MQTT_DISCOVERY_INTERVAL') )	define('MQTT_DISCOVERY_INTERVAL', 60);		//seconds between state refreshes from api.php (0 = startup, birth message and commands only)
-if( ! defined('MQTT_HA_STATUS_TOPIC') )		define('MQTT_HA_STATUS_TOPIC', 'homeassistant/status'); //Home Assistant birth (online) / will (offline) topic
-if( ! defined('MQTT_AUTO_START') )		define('MQTT_AUTO_START', 1);			//start the worker when the status page is opened
+if( ! defined('MQTT_BROKER_NAME') )		define('MQTT_BROKER_NAME', envValue('MQTT_BROKER_NAME', 'TCP Lighting MQTT Broker'));
+if( ! defined('MQTT_WS_HOST') )			define('MQTT_WS_HOST', envValue('MQTT_WS_HOST', '127.0.0.1'));	//bind address of the broker worker (localhost only, Apache proxies to it)
+if( ! defined('MQTT_WS_PORT') )			define('MQTT_WS_PORT', envValue('MQTT_WS_PORT', 8090));			//keep in sync with the .htaccess proxy rule
+if( ! defined('MQTT_WS_PATH') )			define('MQTT_WS_PATH', envValue('MQTT_WS_PATH', '/mqtt'));		//path the worker answers on
+if( ! defined('MQTT_WS_PUBLIC_PATH') )	define('MQTT_WS_PUBLIC_PATH', envValue('MQTT_WS_PUBLIC_PATH', '/MQTTListener.php')); //path clients use through Apache
+if( ! defined('MQTT_HA_PORT') )			define('MQTT_HA_PORT', envValue('MQTT_HA_PORT', 1883));				//Apache port for MQTT-over-WebSocket, used by Home Assistant (see httpd.conf: Listen 1883)
+if( ! defined('MQTT_USERNAME') )		define('MQTT_USERNAME', envValue('MQTT_USERNAME', ''));			//empty = allow anonymous MQTT clients
+if( ! defined('MQTT_PASSWORD') )		define('MQTT_PASSWORD', envValue('MQTT_PASSWORD', ''));
+if( ! defined('MQTT_TOPIC_PREFIX') )	define('MQTT_TOPIC_PREFIX', envValue('MQTT_TOPIC_PREFIX', 'tcplighting'));
+if( ! defined('MQTT_MAX_CLIENTS') )		define('MQTT_MAX_CLIENTS', envValue('MQTT_MAX_CLIENTS', 32));			//Apache needs one worker per open WebSocket connection
+if( ! defined('MQTT_MAX_PACKET_SIZE') )	define('MQTT_MAX_PACKET_SIZE', envValue('MQTT_MAX_PACKET_SIZE', 1048576));	//1 MB
+if( ! defined('MQTT_PUBLISH_RESULT') )	define('MQTT_PUBLISH_RESULT', envValue('MQTT_PUBLISH_RESULT', 1));
+if( ! defined('MQTT_DEBUG') )			define('MQTT_DEBUG', envValue('MQTT_DEBUG', 1));
+if( ! defined('MQTT_DISCOVERY_ENABLED') )	define('MQTT_DISCOVERY_ENABLED', envValue('MQTT_DISCOVERY_ENABLED', 1));		//publish Home Assistant MQTT discovery configs
+if( ! defined('MQTT_DISCOVERY_PREFIX') )		define('MQTT_DISCOVERY_PREFIX', envValue('MQTT_DISCOVERY_PREFIX', 'homeassistant'));
+if( ! defined('MQTT_DISCOVERY_INTERVAL') )	define('MQTT_DISCOVERY_INTERVAL', envValue('MQTT_DISCOVERY_INTERVAL', 60));		//seconds between state refreshes from api.php (0 = startup, birth message and commands only)
+if( ! defined('MQTT_HA_STATUS_TOPIC') )	define('MQTT_HA_STATUS_TOPIC', envValue('MQTT_HA_STATUS_TOPIC', 'homeassistant/status')); //Home Assistant birth (online) / will (offline) topic
+if( ! defined('MQTT_AUTO_START') )		define('MQTT_AUTO_START', envValue('MQTT_AUTO_START', 1));			//start the worker when the status page is opened
 
-if( ! defined('PHP_PATH') )		define('PHP_PATH', 'C:\\xampp\\php'); //should check if this exists
-if( ! defined('MQTT_PHP_BINARY') )		define('MQTT_PHP_BINARY', PHP_PATH.DIRECTORY_SEPARATOR.'php.exe'); //should check if this exists
+if( ! defined('PHP_PATH') )		define('PHP_PATH', envValue('PHP_PATH', 'C:\\xampp\\php')); //should check if this exists
+if( ! defined('MQTT_PHP_BINARY') )		define('MQTT_PHP_BINARY', envValue('MQTT_PHP_BINARY', PHP_PATH.DIRECTORY_SEPARATOR.'php.exe')); //should check if this exists
 
 //Alternate *Mac * use the defined constant PHP_BINDIR assuming its on path
 // if( ! defined('MQTT_PHP_BINARY') )		define('MQTT_PHP_BINARY', PHP_BINDIR.DIRECTORY_SEPARATOR.'php'); //should check if this exists
 
 //api.php is called over HTTP. Override this if LOCAL_URL is not correct for the broker.
-if( ! defined('MQTT_API_URL') )			define('MQTT_API_URL', rtrim(LOCAL_URL, '/').'/api.php');
-if( ! defined('MQTT_HTTP_TIMEOUT') )		define('MQTT_HTTP_TIMEOUT', 10);
-if( ! defined('MQTT_API_VERIFY_TLS') )		define('MQTT_API_VERIFY_TLS', 1);
+if( ! defined('MQTT_API_URL') )			define('MQTT_API_URL', envValue('MQTT_API_URL', rtrim(LOCAL_URL, '/').'/api.php'));
+if( ! defined('MQTT_HTTP_TIMEOUT') )		define('MQTT_HTTP_TIMEOUT', envValue('MQTT_HTTP_TIMEOUT', 10));
+if( ! defined('MQTT_API_VERIFY_TLS') )		define('MQTT_API_VERIFY_TLS', envValue('MQTT_API_VERIFY_TLS', 1));
+
+//Optional runtime path overrides from .env (left undefined when blank).
+if( ! defined('MQTT_STATE_DIR') && envValue('MQTT_STATE_DIR', '') !== '' )	define('MQTT_STATE_DIR', envValue('MQTT_STATE_DIR'));
+if( ! defined('MQTT_LOG_FILE') && envValue('MQTT_LOG_FILE', '') !== '' )	define('MQTT_LOG_FILE', envValue('MQTT_LOG_FILE'));
 
 /* -------------------------------------------------------------------------
  * Runtime files / logging
