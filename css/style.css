@@ -1,0 +1,441 @@
+html *{
+  box-sizing: border-box;
+  font-family: arial;
+}
+
+html, body{ margin: 0;}
+
+body{
+	background-image:url(grey_wash_wall.png);
+	background-repeat: repeat;
+}
+
+p{
+	margin-top: 10px;
+	margin-bottom: 10px;
+}
+
+#headerBar, #toolBar{
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 8px 24px;
+}
+
+#headerBar{
+	width: 100%;
+	padding: 6px 16px;
+	min-height: 30px;
+	margin-bottom: 20px;
+	background-color: #000;
+	line-height: 30px;
+}
+
+#headerBar a{ color: #fff; }
+
+#toolBar,
+.container,
+.roomContainer{ max-width: 1280px; margin: 0px auto; margin-bottom: 40px; padding: 0px; clear: both; }
+
+#toolBar{
+	background-color: #fff;
+	padding: 10px 20px;
+	border: 1px solid #000;
+}
+
+a.info{ flex: 0 0 30px; height: 30px; line-height: 30px; text-align: center; border: 1px solid #000; background-color: #fff; top: -1px; right: -1px; position: relative; }
+
+.room-controls{ padding: 10px; }
+
+.room-slider{ margin: 20px 0;}
+
+.roomContainer{ border: 1px solid #000; background-color: #fff; }
+
+.roomContainer, .room-devices, .room-controls{
+	max-width: 1024px;
+	width: 100%;
+	clear: both;
+}
+
+.roomContainer .devices, .scene-list{
+	display: flex;
+	flex-wrap: wrap;
+	gap: 16px;
+	/*padding: 20px;*/
+	margin: 10px 0;
+}
+
+.devices > .device, .scene-list > .scene-container{
+	flex: 1 1 220px;
+	min-width: 0;
+	max-width: 100%;
+	overflow-wrap: anywhere;
+}
+
+.device-name{
+	padding-right: 24px;
+}
+
+.device{
+	min-height: 200px;
+	padding: 12px 16px;
+	background-repeat: no-repeat;
+	border: 1px solid #000;
+	background-position-x: center;
+	position: relative;
+}
+
+.room-controls{
+	border-top: 1px solid #000;
+}
+
+.light-on{background-color: rgba(255,255,0,1); }
+
+.device{ background-image: url('images/genericbulbicon.png');}
+
+.device.light-fixture{ background-image: url('images/genericmultibulbicon.png'); }
+
+.clear{ clear: both; width: 100%; }
+
+.device.light-fixture.unplugged,
+.unplugged{ 
+	background-image: url(unplugged.png);
+	background-repeat: no-repeat; 
+	background-color: #fff;
+}
+
+
+
+
+
+#arrayDump::before{
+	content: 'Click to Show additional information';
+}
+#arrayDump{
+	height: 20px;
+	overflow: hidden;
+	width: 100%;
+	display: block;
+	cursor: pointer;
+	border: 1px solid #000;
+	border-radius: 3px;
+	transition: all 1s;
+	font-size: 10px;
+}
+
+#arrayDump.toggled{
+	height: auto;
+	
+}
+
+.room-color{
+	width: 100%;
+	display: flex;
+	justify-content: space-between;
+	min-height: 30px;
+	text-align: left;
+	
+	
+}
+
+.room-name{
+	overflow-wrap: anywhere;
+	width: auto;
+	padding: 0px 20px;
+	background-color: #fff;
+	border: 1px solid #000;
+	line-height: 28px;
+	top: -1px;
+	left: -1px;
+	position: relative;
+	color: #000;
+}
+
+.room-color-0{background-color: #000; color: #fff; }
+.room-color-1{background-color: #00bd1f; }
+.room-color-2{background-color: #004fd9; }
+.room-color-3{background-color: #e30000; }
+.room-color-4{background-color: #dde500; }
+.room-color-5{background-color: #845fcf; }
+.room-color-6{background-color: #fa8a00; }
+.room-color-7{background-color: #4bc3de; }
+.room-color-8{background-color: #ff59b7; }
+
+.unplugged p,
+.unplugged .device-slider,
+.unplugged button{ display: none; }
+
+.unplugged p.device-name{ display: block; background-color: rgba(255,255,255,.7); padding: 10px; }
+
+.home-controls,
+.home-devices{
+	padding: 20px;
+}
+
+.scene-container{
+	min-height: 200px;
+	border: 1px solid #000;
+	padding: 20px;
+	position: relative;
+}
+
+.scene-container button{
+	margin-bottom: 3px;
+}
+
+.scene-list .scene-container p:last-child{
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+.scene-info{
+	position: absolute;
+	top: 0px;
+	right: 0px;
+	height: 30px;
+	width: 30px;
+	line-height: 30px;
+	text-align: center;
+}
+
+@media (max-width: 1024px) {
+	.roomContainer{
+		width: calc(100% - 24px);
+	}
+}
+
+@media (max-width: 700px) {
+	#headerBar a, #toolBar a{ flex: 1 1 130px; text-align: center; }
+	.roomContainer .devices, .scene-list{ padding: 12px; gap: 12px; }
+}
+
+/* The switch - the box around the slider -- for scheduler & scenes*/
+
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 60px;
+  height: 34px;
+}
+
+/* Hide default HTML checkbox */
+.switch input {display:none;}
+
+/* The slider */
+.slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #ccc;
+  -webkit-transition: .4s;
+  transition: .4s;
+}
+
+.slider:before {
+  position: absolute;
+  content: "";
+  height: 26px;
+  width: 26px;
+  left: 4px;
+  bottom: 4px;
+  background-color: white;
+  -webkit-transition: .4s;
+  transition: .4s;
+}
+
+input:checked + .slider {
+  background-color: #2196F3;
+}
+
+input:focus + .slider {
+  box-shadow: 0 0 1px #2196F3;
+}
+
+input:checked + .slider:before {
+  -webkit-transform: translateX(26px);
+  -ms-transform: translateX(26px);
+  transform: translateX(26px);
+}
+
+/* Rounded sliders */
+.slider.round {
+  border-radius: 34px;
+}
+
+.slider.round:before {
+  border-radius: 50%;
+}
+
+/*End Switch*/
+
+div.control-button{
+	border: 1px solid #999;
+	border-radius: 4px;
+	background-color: #fff;
+	text-align: center;
+	width: 25px;
+	height: 25px;
+	line-height: 20px;
+	position: absolute;
+	right: 4px;
+	top: 4px;
+	font-size: 12px;
+}
+
+.device.unplugged div.control-button::after,
+.device.plugged div.control-button::after{
+	content: '•';
+	color: #0f0;
+	position: relative;
+	bottom: -7px;
+	left: 2px;
+}
+
+.device.unplugged div.control-button::after{
+	color: #f00;
+}
+
+/* queryBuilder */
+body.queryBuilder p {margin: 10px 0; }
+body.queryBuilder .response { cursor: pointer; }
+body.queryBuilder .response:hover { color: #f00; }
+body.queryBuilder #instructions p { margin: 10px 0; }
+body.queryBuilder #select { margin-bottom: 10px; }
+body.queryBuilder .response { font-weight: bold; font-style: italic; font-size: 16px; }
+
+/* scenescreatedit */
+body.scenescreatedit .roomSceneContainer,
+body.scenescreatedit .roomDeviceContainer {
+	position: relative;
+}
+body.scenescreatedit .roomSceneContainer {
+	margin-top: 10px;
+	padding-left: 20px;
+}
+body.scenescreatedit .roomDeviceContainer {
+	border: 1px solid #000;
+	padding: 10px;
+	margin: 10px;
+}
+body.scenescreatedit .EnabledOrNot {
+	top: 10px;
+	right: 10px;
+	position: absolute;
+	background-color: #fff;
+	padding: 3px;
+}
+body.scenescreatedit h2.room-name {
+	padding: 10px;
+	border-radius: 10px;
+	display: block;
+	width: 100%;
+	margin-top: 0px;
+}
+body.scenescreatedit .device-controls,
+body.scenescreatedit .room-controls {
+	padding: 20px;
+}
+body.scenescreatedit .control {
+	padding: 10px 0;
+}
+body.scenescreatedit .room-devices.room-devices-toggled-1,
+body.scenescreatedit .device-controls.controls-toggled-0,
+body.scenescreatedit .room-controls.controls-toggled-0 {
+	display: none;
+}
+body.scenescreatedit .room-controls.controls-toggled-1 {
+	border: 1px solid #000;
+}
+body.scenescreatedit .switch-val-0 + .control.control-slider {
+	display: none;
+}
+body.scenescreatedit #scheduleContainer .scheduleEnabled-1 { display: block; }
+body.scenescreatedit #scheduleContainer .scheduleEnabled-0 { display: none; }
+body.scenescreatedit .scene-disabled #runScene,
+body.scenescreatedit .scene-disabled #sceneOff,
+body.scenescreatedit .scene-disabled #sceneOn {
+	display: none;
+}
+
+/* scheduler */
+body.scheduler .scheduledTask {
+	margin: 20px 0px;
+	background-color: #fff;
+}
+body.scheduler .scheduledTask  > div { margin: 10px 0; }
+body.scheduler .fxTo { width: 200px; }
+body.scheduler .ifSunTime,
+body.scheduler .ifFixedTime,
+body.scheduler .ifDim,
+body.scheduler .ifSwitch { display: none; }
+body.scheduler .scheduledTask.tm-SunTime .ifSunTime { display: block; }
+body.scheduler .scheduledTask.tm-FixedTime .ifFixedTime { display: block; }
+body.scheduler .scheduledTask.fx-Dim .ifDim { display: block; }
+body.scheduler .scheduledTask.fx-Switch .ifSwitch { display: block; }
+body.scheduler .scheduledTask { border: 1px solid #000; padding: 20px; position: relative; }
+body.scheduler .scheduledTask .delTask {
+	position: absolute; top: -1px; right: -1px; color: #f00; cursor: pointer; height: 20px; width: 20px; border: 1px solid #000; text-align: center; margin: 0;
+}
+body.scheduler .taskNote { width: 100%; clear: both; }
+body.scheduler .taskNote textarea { height: 50px; width: 100%; }
+body.scheduler p { margin: 4px 0; }
+
+/* setDateTime */
+body.setDateTime .ui-timepicker-div .ui-widget-header { margin-bottom: 8px; }
+body.setDateTime .ui-timepicker-div dl { text-align: left; }
+body.setDateTime .ui-timepicker-div dl dt { float: left; clear:left; padding: 0 0 0 5px; }
+body.setDateTime .ui-timepicker-div dl dd { margin: 0 10px 10px 40%; }
+body.setDateTime .ui-timepicker-div td { font-size: 90%; }
+body.setDateTime .ui-tpicker-grid-label { background: none; border: none; margin: 0; padding: 0; }
+body.setDateTime .ui-timepicker-div .ui_tpicker_unit_hide { display: none; }
+body.setDateTime .ui-timepicker-div .ui_tpicker_time .ui_tpicker_time_input { background: none; color: inherit; border: none; outline: none; border-bottom: solid 1px #555; width: 95%; }
+body.setDateTime .ui-timepicker-div .ui_tpicker_time .ui_tpicker_time_input:focus { border-bottom-color: #aaa; }
+body.setDateTime .ui-timepicker-rtl { direction: rtl; }
+body.setDateTime .ui-timepicker-rtl dl { text-align: right; padding: 0 5px 0 0; }
+body.setDateTime .ui-timepicker-rtl dl dt { float: right; clear: right; }
+body.setDateTime .ui-timepicker-rtl dl dd { margin: 0 40% 10px 10px; }
+
+/* Shortened version style */
+body.setDateTime .ui-timepicker-div.ui-timepicker-oneLine { padding-right: 2px; }
+body.setDateTime .ui-timepicker-div.ui-timepicker-oneLine .ui_tpicker_time,
+body.setDateTime .ui-timepicker-div.ui-timepicker-oneLine dt { display: none; }
+body.setDateTime .ui-timepicker-div.ui-timepicker-oneLine .ui_tpicker_time_label { display: block; padding-top: 2px; }
+body.setDateTime .ui-timepicker-div.ui-timepicker-oneLine dl { text-align: right; }
+body.setDateTime .ui-timepicker-div.ui-timepicker-oneLine dl dd,
+body.setDateTime .ui-timepicker-div.ui-timepicker-oneLine dl dd > div { display:inline-block; margin:0; }
+body.setDateTime .ui-timepicker-div.ui-timepicker-oneLine dl dd.ui_tpicker_minute:before,
+body.setDateTime .ui-timepicker-div.ui-timepicker-oneLine dl dd.ui_tpicker_second:before { content:':'; display:inline-block; }
+body.setDateTime .ui-timepicker-div.ui-timepicker-oneLine dl dd.ui_tpicker_millisec:before,
+body.setDateTime .ui-timepicker-div.ui-timepicker-oneLine dl dd.ui_tpicker_microsec:before { content:'.'; display:inline-block; }
+body.setDateTime .ui-timepicker-div.ui-timepicker-oneLine .ui_tpicker_unit_hide,
+body.setDateTime .ui-timepicker-div.ui-timepicker-oneLine .ui_tpicker_unit_hide:before { display: none; }
+
+/* MQTTListener */
+body.MQTTListener *{ font-family: revert; box-sizing: revert; }
+body.MQTTListener p{ margin: revert; }
+body.MQTTListener {font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;background:#11161d;color:#e6edf3;margin:0;padding:32px }
+body.MQTTListener main {max-width:880px;margin:0 auto }
+body.MQTTListener h1 {font-size:24px;margin:0 0 4px }
+body.MQTTListener h2 {font-size:16px;margin:28px 0 8px;color:#9fb3c8;text-transform:uppercase;letter-spacing:.08em }
+body.MQTTListener a {color:#6cb6ff }
+body.MQTTListener .pill {display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;vertical-align:middle }
+body.MQTTListener .on {background:#12351f;color:#5ee08a;border:1px solid #1e5c34 }
+body.MQTTListener .off {background:#3a1d1d;color:#ff8f8f;border:1px solid #6b2b2b }
+body.MQTTListener table {border-collapse:collapse;width:100%;font-size:14px }
+body.MQTTListener th,
+body.MQTTListener td {text-align:left;padding:8px 10px;border-bottom:1px solid #26303b;vertical-align:top }
+body.MQTTListener th {color:#8fa6bc;font-weight:600;width:220px }
+body.MQTTListener code {background:#1b2430;padding:2px 6px;border-radius:4px;font-size:13px }
+body.MQTTListener .note {background:#1b2430;border:1px solid #2a3846;border-radius:8px;padding:12px 14px;font-size:14px;line-height:1.5 }
+body.MQTTListener .actions a {display:inline-block;margin-right:10px;padding:7px 14px;border:1px solid #2f4a66;border-radius:6px;text-decoration:none;background:#18222e }
+body.MQTTListener .warn {color:#ffd479 }
+body.MQTTListener .muted {color:#8fa6bc }
+
+.index .roomContainer{
+	padding: 20px;
+}

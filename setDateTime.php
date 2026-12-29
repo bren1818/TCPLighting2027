@@ -1,0 +1,59 @@
+<?php
+include "include.php";
+pageHeader("TCP Lighting Controller", "setDateTime");
+
+if( TOKEN != "" ){
+?>
+<div class="container" style="padding: 20px; background-color: #fff;">
+<h3>Set Date Time</h3><br />
+<?php	
+	if (strtoupper($_SERVER['REQUEST_METHOD']) == 'POST'){
+		
+		if( isset($_POST) && isset($_POST['dateTime']) && $_POST['dateTime'] != "" ){
+		$time = $_POST['dateTime'];
+			$array = $bridge->command("AccountSetDateTime", ["datetime" => $time.":00"]);
+			pa($array);
+		}
+		
+	}
+	
+	//Get State of System Data
+	$time = $bridge->command("AccountGetExtras", [], true)["datetime"];
+	
+	//Get State of System Data
+	
+	?>
+	<script>
+		$(function(){
+			$('#datetimepicker').datetimepicker({
+				inline:false,
+				dateFormat: "yy-mm-dd",
+				timeFormat: "HH:mm:ss",
+				Separator: " "
+			});
+		});
+	</script>
+	<form method="post" action="setDateTime.php">
+	<p>Keep in mind that the bridge uses UTC time. Based on your timezone, you should probably set the time to: <?php echo gmdate("Y-m-d H:i:s"); ?></p>
+		Set Time: <input id="datetimepicker" name="dateTime" type="text" value="<?php echo $time; ?>"/>
+		<input type="submit" value="Save" />
+	</form>
+	<?php
+	echo '<br /><h3>Other Info</h3><br /><hr /><br />';
+	
+	
+	
+	$time = $bridge->command("AccountGetExtras", [], true)["datetime"];
+	echo "<p>Bridge Time: " . $time. "</p>";
+	
+	
+	$array = $bridge->command("GatewayGetInfo", [], true)["gateway"];
+	pa($array);
+	
+	
+}
+?>
+</div>
+<?php
+pageFooter();
+?>

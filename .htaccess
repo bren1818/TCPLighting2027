@@ -1,0 +1,4 @@
+# Protect bridge tokens, including tcp.token and token.token.
+<FilesMatch "(?i)\.token$">
+    Require all denied
+</FilesMatch>
