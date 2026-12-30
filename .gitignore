@@ -1,1 +1,4 @@
 tests/
+logs/API-Request.log
+system.json
+tcp.ip

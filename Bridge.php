@@ -71,8 +71,21 @@ class Bridge {
 		}));
 	}
 
+	public static function normalizeDeviceId($id): string {
+		if(!is_scalar($id)) throw new InvalidArgumentException('Invalid device ID.');
+		$id = trim((string)$id);
+		if($id === '' || !preg_match('/^[A-Za-z0-9._-]+$/', $id)){
+			throw new InvalidArgumentException('Invalid device ID.');
+		}
+		return $id;
+	}
+
 	public function light(string $id, array $data = []): Light {
 		return new Light($this, ['did' => $id] + $data);
+	}
+
+	public function fixture(string $id, array $data = []): Fixture {
+		return new Fixture($this, ['did' => self::normalizeDeviceId($id)] + $data);
 	}
 
 	public function room(string $id, array $data = []): Room {
@@ -124,6 +137,36 @@ class Bridge {
 		foreach($ids as $id) $fields[] = ['device' => ['did' => $id]];
 		if($remote !== '') $fields['other'] = ['rcgroup' => $remote];
 		return $this->command('DeviceVirtualCreate', $fields);
+	}
+
+	public function virtualDevice(string $id): ?array {
+		$data = $this->command('DeviceVirtualGetList', ['did' => self::normalizeDeviceId($id)]);
+		$records = self::records($data['virtual'] ?? [], 'did');
+		return $records[0] ?? null;
+	}
+
+	/**
+	 * Return lights that can be assigned to a fixture, keyed by device ID.
+	 * Mirrors the original UI: fixtures cannot be nested and only lighting
+	 * device node types are eligible.
+	 */
+	public function bulbCandidates(array $excludeIds = []): array {
+		$allowedNodeTypes = [4, 10, 11, 161, 162, 163, 16385, 16386, 16387, 16389, 16390, 16391];
+		$excluded = array_fill_keys(array_map('strval', $excludeIds), true);
+		$candidates = [];
+		foreach($this->rooms() as $room){
+			foreach($room->lights as $light){
+				$device = $light->data;
+				$id = (string)($device['did'] ?? '');
+				if($id === '' || isset($excluded[$id])) continue;
+				if(($device['prodtype'] ?? '') === 'Light Fixture') continue;
+				$nodeType = isset($device['nodetype']) ? (int)$device['nodetype'] : 0;
+				if($nodeType === 61440) continue;
+				if($nodeType > 0 && !in_array($nodeType, $allowedNodeTypes, true)) continue;
+				$candidates[$id] = ['device' => $device, 'room' => $room->data];
+			}
+		}
+		return $candidates;
 	}
 }
 
@@ -246,6 +289,62 @@ class Light extends LightingTarget {
 	}
 	
 	
+}
+
+class Fixture extends Light {
+	private static function normalizeIds(array $ids): array {
+		$normalized = [];
+		foreach($ids as $id){
+			$id = Bridge::normalizeDeviceId($id);
+			$normalized[$id] = $id;
+		}
+		return array_values($normalized);
+	}
+
+	private function componentFields(array $ids): array {
+		$fields = ['did' => (string)$this->data['did']];
+		foreach($ids as $id) $fields[] = ['device' => ['did' => $id]];
+		return $fields;
+	}
+
+	public function components(): array {
+		$virtual = $this->bridge->virtualDevice((string)$this->data['did']);
+		$components = [];
+		if(!$virtual) return $components;
+		foreach(Bridge::records($virtual['device'] ?? [], 'did') as $device){
+			$id = (string)($device['did'] ?? '');
+			if($id === '') continue;
+			$components[$id] = $this->bridge->light($id, $device);
+		}
+		return $components;
+	}
+
+	public function addBulbs(array $ids): array {
+		$ids = self::normalizeIds($ids);
+		if(!$ids) throw new InvalidArgumentException('Select at least one bulb to add.');
+		$components = $this->components();
+		$exclude = array_merge([(string)$this->data['did']], array_map('strval', array_keys($components)));
+		$available = $this->bridge->bulbCandidates($exclude);
+		foreach($ids as $id){
+			if(!isset($available[$id])) throw new InvalidArgumentException('Selected bulb cannot be added to this fixture.');
+		}
+		return $this->bridge->command('DeviceVirtualDeviceAdd', $this->componentFields($ids));
+	}
+
+	public function removeBulbs(array $ids): array {
+		$ids = self::normalizeIds($ids);
+		if(!$ids) throw new InvalidArgumentException('Select at least one bulb to remove.');
+		$components = $this->components();
+		$componentIds = array_map('strval', array_keys($components));
+		if(array_diff($ids, $componentIds)){
+			throw new InvalidArgumentException('Selected bulb is not part of this fixture.');
+		}
+		$remaining = array_diff($componentIds, $ids);
+		if(!$remaining){
+			return ['deleted_fixture' => true, 'response' => $this->delete(true)];
+		}
+		return ['deleted_fixture' => false, 'response' => $this->bridge->command('DeviceVirtualDeviceDelete', $this->componentFields($ids))];
+	}
 }
 
 class Room extends LightingTarget {

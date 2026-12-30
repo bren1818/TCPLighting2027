@@ -345,8 +345,8 @@ function getCurlReturn($postDataString){
 	curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 	
 	$result = curl_exec($ch);
-	
-	curl_close($ch);
+	// not needed php 8.5
+	//curl_close($ch);
 	
 	return $result;
 }

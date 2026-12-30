@@ -439,3 +439,112 @@ body.MQTTListener .muted {color:#8fa6bc }
 .index .roomContainer{
 	padding: 20px;
 }
+
+/* Fixture composition */
+.fixture-composition{
+	margin: 20px 0 0;
+	padding: 16px 20px 20px;
+	border: 1px solid #000;
+	background-color: #fff;
+	width: 100%;
+	max-width: 1024px;
+	min-width: 0;
+}
+
+.fixture-composition legend{
+	padding: 0 6px;
+	font-weight: bold;
+	font-size: 16px;
+}
+
+.fixture-help,
+.fixture-empty,
+.fixture-error{ margin: 0 0 12px; }
+.fixture-error{ color: #b00000; }
+
+.fixture-section-header{
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	margin: 0 0 12px;
+}
+
+.fixture-section-header .fixture-help{ margin: 0; }
+
+#addFixtureLed{
+	padding: 5px 14px;
+	cursor: pointer;
+	flex: 0 0 auto;
+}
+
+.fixture-dialog label{
+	display: block;
+	margin: 0 0 4px;
+	font-weight: bold;
+}
+
+.fixture-dialog select{
+	width: 100%;
+	min-height: 180px;
+	margin: 0 0 8px;
+}
+
+.fixture-dialog-hint{
+	margin: 0;
+	color: #555;
+	font-size: 12px;
+}
+
+.create-device-error{
+	margin: 0 0 12px;
+	padding: 8px 12px;
+	border: 1px solid #b00000;
+	background-color: #fff0f0;
+	color: #b00000;
+}
+
+.fixture-bulb-device{
+	min-height: 0;
+	padding: 12px 14px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	background-image: none;
+}
+
+.fixture-bulb-device.light-on{ background-color: rgba(255,255,0,.35); }
+.fixture-bulb-device.fixture-bulb-offline{ border-style: dashed; }
+
+.fixture-bulb-name{
+	margin: 0;
+	font-weight: bold;
+	overflow-wrap: anywhere;
+}
+
+.fixture-bulb-meta{
+	margin: 0;
+	color: #555;
+	font-size: 12px;
+	overflow-wrap: anywhere;
+}
+
+.fixture-bulb-offline .fixture-bulb-name,
+.fixture-bulb-offline .fixture-bulb-meta{ color: #777; }
+
+.fixture-bulb-actions{
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: auto;
+	padding-top: 6px;
+}
+
+.fixture-bulb-actions button{
+	padding: 4px 10px;
+	font-size: 12px;
+	cursor: pointer;
+}
+
+.fixture-bulb-actions button:disabled{ opacity: .5; cursor: not-allowed; }

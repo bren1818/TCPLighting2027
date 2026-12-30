@@ -88,6 +88,76 @@
 			}
 			exit;
 		}
+		if(in_array($function, ['fixtureComponents', 'fixtureAddBulbs', 'fixtureRemoveBulbs'], true)){
+			header('Content-Type: application/json');
+			if($UID === '') throw new InvalidArgumentException('No fixture ID specified.');
+			$fixtureId = Bridge::normalizeDeviceId($UID);
+			$fixture = $bridge->fixture($fixtureId);
+			$info = $bridge->light($fixtureId)->info();
+			if(($info['prodtype'] ?? '') !== 'Light Fixture'){
+				throw new InvalidArgumentException('Device is not a Light Fixture.');
+			}
+			$fixture->data = ['did' => $fixtureId] + $info;
+			$fixtureName = $info['name'] ?? $fixtureId;
+
+			if($function === 'fixtureComponents'){
+				$components = [];
+				foreach($fixture->components() as $componentId => $component){
+					$d = $component->data;
+					$components[] = [
+						'id' => (string)$d['did'],
+						'name' => $d['name'] ?? '',
+						'prodtype' => $d['prodtype'] ?? '',
+						'state' => (int)($d['state'] ?? 0),
+						'offline' => (int)(($d['offline'] ?? 0) == 1)
+					];
+				}
+				$available = [];
+				$exclude = array_merge([$fixtureId], array_column($components, 'id'));
+				foreach($bridge->bulbCandidates($exclude) as $id => $entry){
+					$available[] = [
+						'id' => (string)$id,
+						'name' => $entry['device']['name'] ?? '',
+						'prodtype' => $entry['device']['prodtype'] ?? '',
+						'room' => $entry['room']['name'] ?? ''
+					];
+				}
+				echo json_encode(['fixture' => $fixtureId, 'name' => $fixtureName,
+					'components' => $components, 'available' => $available]);
+				exit;
+			}
+
+			if(strtoupper($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') throw new InvalidArgumentException('POST required.');
+			$rawBulbs = $_POST['bulbs'] ?? [];
+			if(!is_array($rawBulbs)){
+				$rawBulbs = preg_split('/\s*,\s*/', (string)$rawBulbs, -1, PREG_SPLIT_NO_EMPTY);
+			}
+			$bulbs = [];
+			foreach($rawBulbs as $bulbId){
+				$bulbId = Bridge::normalizeDeviceId($bulbId);
+				$bulbs[$bulbId] = $bulbId;
+			}
+			$bulbs = array_values($bulbs);
+			if(!$bulbs) throw new InvalidArgumentException('Select at least one bulb.');
+
+			if($function === 'fixtureAddBulbs'){
+				APILog('- fixtureAddBulbs Light Fixture : '.$fixtureId.' (Fixture: '.$fixtureName.') Bulbs: '.implode(',', $bulbs));
+				$result = $fixture->addBulbs($bulbs);
+				echo json_encode(['success' => 1, 'fixture' => $fixtureId, 'fx' => $function,
+					'bulbs' => $bulbs, 'return' => $result]);
+				exit;
+			}
+
+			if($function === 'fixtureRemoveBulbs'){
+				APILog('- fixtureRemoveBulbs Light Fixture : '.$fixtureId.' (Fixture: '.$fixtureName.') Bulbs: '.implode(',', $bulbs));
+				$result = $fixture->removeBulbs($bulbs);
+				echo json_encode(['success' => 1, 'fixture' => $fixtureId, 'fx' => $function,
+					'bulbs' => $bulbs, 'deletedFixture' => !empty($result['deleted_fixture']),
+					'return' => $result['response']]);
+				exit;
+			}
+		}
+
 		if($UID === '' || !is_numeric($val) || !in_array($type, ['device', 'room', 'all'], true)){
 			throw new InvalidArgumentException('argument empty or invalid. Required: fx, type, UID, val');
 		}
@@ -115,8 +185,15 @@
 			echo json_encode(['success' => 1, 'devices' => count($targets), 'fx' => $function, 'val' => $val]);
 			exit;
 		}
-		if(!isset($targets[$UID])) throw new InvalidArgumentException("Unknown $type ID");
-		$target = $targets[$UID];
+		if(isset($targets[$UID])){
+			$target = $targets[$UID];
+		}elseif($type === 'device' && isset($device) && is_array($device)){
+			// Fixture components are not returned as room devices, but are still
+			// directly addressable by their device ID.
+			$target = $bridge->light($UID, $device);
+		}else{
+			throw new InvalidArgumentException("Unknown $type ID");
+		}
 		switch($function){
 			case 'toggle':
 				$result = $target->toggle($on, $fade);

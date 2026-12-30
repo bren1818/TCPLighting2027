@@ -118,6 +118,22 @@ if( isset($_REQUEST['did']) && $_REQUEST['did'] != "" ){
 	//echo '<p><b>Device ID:'.$did.'</b></p>';
 	
 	$device = $bridge->light($did)->info();
+	$device['did'] = $did;
+	$isFixture = (($device['prodtype'] ?? '') === 'Light Fixture');
+	$fixtureComponents = [];
+	$fixtureAvailable = [];
+	$fixtureLoadError = '';
+	if($isFixture){
+		try {
+			$fixture = $bridge->fixture($did, $device);
+			$fixtureComponents = $fixture->components();
+			$exclude = array_merge([$did], array_map('strval', array_keys($fixtureComponents)));
+			$fixtureAvailable = $bridge->bulbCandidates($exclude);
+		}catch(InvalidArgumentException | BridgeException $e){
+			$fixtureLoadError = $e->getMessage();
+		}
+	}
+	$esc = function($value){ return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8'); };
 
 	?>
 	<script>
@@ -201,8 +217,7 @@ if( isset($_REQUEST['did']) && $_REQUEST['did'] != "" ){
 	echo '<div class="devices">';
 		echo '<div class="room-devices">';
 			//$device = $device;
-			$device['did'] = $did;
-			echo '<div class="'.( (isset($device['offline']) && $device['offline'] == 1) ? 'unplugged' : 'plugged' ).' device '.($device['state'] == 1 ? 'light-on' : 'light-off' ).' '.($device['prodtype'] == 'Light Fixture' ? 'light-fixture' : '' ).'" data-device-id="'.$device['did'].'">'; //power > 0 then enabled 
+			echo '<div class="'.( (isset($device['offline']) && $device['offline'] == 1) ? 'unplugged' : 'plugged' ).' device '.($device['state'] == 1 ? 'light-on' : 'light-off' ).' '.($isFixture ? 'light-fixture' : '' ).'" data-device-id="'.$device['did'].'">'; //power > 0 then enabled 
 				//level = brightness
 				//state = on or off
 				echo '<p style="display: block !important">'.$device['name'].'</p>';
@@ -220,6 +235,59 @@ if( isset($_REQUEST['did']) && $_REQUEST['did'] != "" ){
 			<button id="deleteDevice" data-deviceID="<?php echo $device['did'];  ?>">Remove <?php echo $device['prodtype']; ?></button>
 		<?php
 	echo '</div>';
+	
+	if($isFixture){
+		echo '<fieldset class="fixture-composition" id="fixtureComposition" data-fixture-id="'.$esc($did).'">';
+		echo '<legend>Fixture Bulbs ('.count($fixtureComponents).')</legend>';
+		if($fixtureLoadError !== ''){
+			echo '<p class="fixture-error">Unable to load fixture bulbs: '.$esc($fixtureLoadError).'</p>';
+		}else{
+			echo '<div class="fixture-section-header">';
+			echo '<p class="fixture-help">Control each bulb individually, remove it from this fixture, or add another LED.</p>';
+			echo '<button type="button" id="addFixtureLed">Add LED</button>';
+			echo '</div>';
+			if($fixtureComponents){
+				echo '<div class="devices fixture-devices">';
+				foreach($fixtureComponents as $componentId => $component){
+					$cd = $component->data;
+					$offline = !empty($cd['offline']) && $cd['offline'] == 1;
+					$isOn = isset($cd['state']) && $cd['state'] == 1;
+					$stateLabel = $offline ? 'Offline' : ($isOn ? 'On' : 'Off');
+					$meta = trim(($cd['prodtype'] ?? 'Device').' - '.$stateLabel, ' -');
+					echo '<div class="fixture-bulb-device device '.($isOn ? 'light-on' : 'light-off').' '.($offline ? 'fixture-bulb-offline' : '').'" data-device-id="'.$esc($componentId).'">';
+					echo '<p class="fixture-bulb-name">'.$esc($cd['name'] ?? ('Device '.$componentId)).'</p>';
+					echo '<p class="fixture-bulb-meta">'.$esc($meta).'</p>';
+					echo '<div class="fixture-bulb-actions">';
+					echo '<button type="button" class="fixture-remove-bulb" data-device-id="'.$esc($componentId).'">Remove from fixture</button>';
+					echo '<button type="button" data-device-id="'.$esc($componentId).'" class="onOffDeviceToggleButton buttonOn">On</button>';
+					echo '<button type="button" data-device-id="'.$esc($componentId).'" class="onOffDeviceToggleButton buttonOff">Off</button>';
+					echo '</div>';
+					echo '</div>';
+				}
+				echo '</div>';
+			}else{
+				echo '<p class="fixture-empty">No bulbs are currently assigned to this fixture.</p>';
+			}
+			echo '<div id="addLedDialog" class="fixture-dialog" title="Add LED" style="display:none;">';
+			if($fixtureAvailable){
+				echo '<p>Select one or more LEDs to add to <strong>'.$esc($device['name'] ?? $did).'</strong>.</p>';
+				echo '<label for="fixtureAddLedSelect">Available LEDs</label>';
+				echo '<select id="fixtureAddLedSelect" name="fixtureAddLed[]" multiple="multiple" size="10">';
+				foreach($fixtureAvailable as $availableId => $entry){
+					$ad = $entry['device'];
+					$roomName = $entry['room']['name'] ?? '';
+					$label = trim(($ad['prodtype'] ?? 'LED').' - '.($ad['name'] ?? ('Device '.$availableId)).($roomName !== '' ? ' ('.$roomName.')' : ''));
+					echo '<option value="'.$esc($availableId).'">'.$esc($label).'</option>';
+				}
+				echo '</select>';
+				echo '<p class="fixture-dialog-hint">Use Ctrl/Cmd-click to select more than one LED.</p>';
+			}else{
+				echo '<p class="fixture-empty">No compatible LEDs are available to add. Fixtures cannot be added to a fixture.</p>';
+			}
+			echo '</div>';
+		}
+		echo '</fieldset>';
+	}
 	?>
 	</div>
 	<div id="arrayDump" class="roomContainer" style="padding: 20px;">

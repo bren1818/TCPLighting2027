@@ -7,34 +7,71 @@
 
 include "include.php";
 
+$error = '';
 if (strtoupper($_SERVER['REQUEST_METHOD']) == 'POST'){
-	error_reporting(E_ALL);
-	$sel = $_POST['selected'];
-	$name = $_POST['name'];
-	$colourID = $_POST['color'];
-	$remoteControl = $_POST['remote'];
 	
-	if(is_array($sel)){
-		$array = $bridge->createVirtualLight($sel, $name, $colourID, $remoteControl);
-		
-		$newDevice = $array['did'];
-		
-		if( $newDevice != ""){
-			header("Location: info.php?did=".$newDevice);
+	$sel           = $_POST['selected'] ?? [];
+	$name          = $_POST['name'] ?? '';
+	$colourID      = $_POST['color'] ?? '';
+	$remoteControl = $_POST['remote'] ?? '';
+	
+	try {
+		if(!is_array($sel)) throw new InvalidArgumentException('Invalid device selection.');
+		$selected = [];
+		foreach($sel as $id){
+			$id = Bridge::normalizeDeviceId($id);
+			$selected[$id] = $id;
 		}
+		$selected = array_values($selected);
+		if(!$selected) throw new InvalidArgumentException('Select at least two devices, or a Light Fixture and one or more LEDs.');
+
+		$lights = $bridge->lights();
+		$fixtureIds = [];
+		$ledIds = [];
+		foreach($selected as $id){
+			if(!isset($lights[$id])){
+				throw new InvalidArgumentException('Selected device is no longer available.');
+			}
+			$device = $lights[$id]->data;
+			if(($device['prodtype'] ?? '') === 'Light Fixture'){
+				$fixtureIds[] = $id;
+			}else{
+				$ledIds[] = $id;
+			}
+		}
+
+		if(count($fixtureIds) > 1){
+			throw new InvalidArgumentException('Select only one Light Fixture when merging LEDs.');
+		}
+
+		if(count($fixtureIds) === 1){
+			// Merging a fixture with LEDs adds the LEDs to the selected fixture
+			// instead of creating a nested virtual device.
+			if(!$ledIds){
+				throw new InvalidArgumentException('Select at least one LED to add to the Light Fixture.');
+			}
+			$fixtureId = $fixtureIds[0];
+			$fixture = $bridge->fixture($fixtureId, $lights[$fixtureId]->data);
+			$fixture->addBulbs($ledIds);
+			header("Location: info.php?did=".$fixtureId);
+			exit;
+		}
+
+		if(count($selected) < 2){
+			throw new InvalidArgumentException('You need to select 2 or more devices.');
+		}
+
+		$array = $bridge->createVirtualLight($selected, $name, $colourID, $remoteControl);
+		$newDevice = $array['did'] ?? '';
+		if($newDevice != ""){
+			header("Location: info.php?did=".$newDevice);
+			exit;
+		}
+		throw new BridgeException('The lighting bridge did not return a new fixture ID.', 502);
+	}catch(InvalidArgumentException | BridgeException $e){
+		$error = $e->getMessage();
+		http_response_code(400);
 	}
-	
-	/*
-        if (this.image != null && this.image.length() > 0) {
-            dataString.append(String.format("<image>%s</image>", new Object[]{xmlEscape(this.image)}));
-        }
-        if (this.producttype != null) {
-            dataString.append(String.format("<producttype>%s</producttype>", new Object[]{xmlEscape(this.producttype)}));
-        }
-	*/
-	
-	
-	exit;
 }
 
 
@@ -98,9 +135,10 @@ echo '<div class="container" style="padding: 20px; background-color: #fff;">';
 		
 	});		
 </script>
-<h1>Create Virtual Device</h1>
+<h1>Create Fixture</h1>
 
-	<p>Add two or more devices to the selected list</p>
+	<?php if($error !== ''){ echo '<p class="create-device-error" role="alert">'.htmlspecialchars($error, ENT_QUOTES, 'UTF-8').'</p>'; } ?>
+	<p>Add two or more LEDs to create a new fixture. To merge LEDs into an existing fixture, select one Light Fixture and one or more LEDs.</p>
 	<div class="deviceList">
 		<form id="createDevice" method="post" action="createDevice.php">
 		
@@ -153,7 +191,9 @@ echo '<div class="container" style="padding: 20px; background-color: #fff;">';
 					<select size="9" class="available" name="DEVICE_AVAILABLE" multiple>
 						<?php
 							foreach($devices as $device){
-								echo '<option value="'.$device['did'].'">'.$device['prodtype'].' - '.$device['name'].' ('.$ROOM_COLOURS[ $device["colorid"] ]["name"].')</option>';
+								//if( $device['prodtype'] == "LED"){
+									echo '<option value="'.$device['did'].'">'.$device['prodtype'].' - '.$device['name'].' ('.$ROOM_COLOURS[ $device["colorid"] ]["name"].')</option>';
+								//}
 							}
 						?>
 					</select>
@@ -176,8 +216,7 @@ echo '<div class="container" style="padding: 20px; background-color: #fff;">';
 
 		<input name="submit" id="post" type="submit" value="Create Device" />
 	</form>
-</form>
-
+	</div>
 
 <?php
 echo '</div>';
