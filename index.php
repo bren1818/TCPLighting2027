@@ -45,7 +45,7 @@ if( TOKEN != "" ){
 		$room = $target->data;
 		$deviceCount += count($target->lights);
 		echo '<div class="roomContainer" data-room-id="'. $room["rid"].'">';
-		echo '<div class="room-color room-color-'.$room['colorid'].'"><div class="room-name">'.$room["name"].'</div><a class="info" href="info.php?rid='.$room["rid"].'"><img src="css/images/info.png"/></a></div>';
+		echo '<div class="room-color room-color-'.$room['colorid'].'"><div class="room-name">'.$room["name"].' - '.count($target->lights).' device(s)</div><a class="info" href="info.php?rid='.$room["rid"].'"><img src="css/images/info.png"/></a></div>';
 		if($target->lights){
 			echo '<div class="devices room-devices">';
 				$unplugged = 0;
