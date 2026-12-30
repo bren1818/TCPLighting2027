@@ -2,6 +2,13 @@
 	include "include.php";
  
 	global $REMOTE_IP;
+
+	function clearSystemCache(): void {
+		$path = __DIR__.DIRECTORY_SEPARATOR.'system.xml';
+		if(is_file($path)){
+			@unlink($path);
+		}
+	}
 	
 	if( REQUIRE_EXTERNAL_API_PASSWORD && ! isLocalIPAddress($REMOTE_IP)){
 		$password = 		isset($_REQUEST['password']) ? $_REQUEST['password'] : "";		//passed password
@@ -68,11 +75,6 @@
 			APILog('- '. $function. ' '. $type . ' to: ' . (( $val == 1) ? 'on' : ( ($val == 0) ? 'off' : $val . '% brightness' )) );
 		}
 		
-		
-		
-		
-		
-		
 		if($function === 'getDeviceState' || $function === 'getRoomState'){
 			$targets = $function === 'getDeviceState' ? $bridge->lights() : $bridge->rooms();
 			echo isset($targets[$UID]) ? (int)$targets[$UID]->isOn() : -1;
@@ -84,10 +86,20 @@
 			if($function === 'getSceneState'){
 				echo $scene->state();
 			}else{
-				echo json_encode(['success' => 1, 'scene' => $UID, 'fx' => $function, 'resp' => $scene->run($type)]);
+				$response = $scene->run($type);
+				clearSystemCache();
+				echo json_encode(['success' => 1, 'scene' => $UID, 'fx' => $function, 'resp' => $response]);
 			}
 			exit;
 		}
+		
+		//delete the system cache if modifying anything else
+		//$systemXMLPath =   dirname(__FILE__) . DIRECTORY_SEPARATOR . "system.xml";
+		//if( ( file_exists( $sceneXMLPath ) == true ) ){
+		//	unlink( $systemXMLPath );
+		//}
+	
+		
 		if(in_array($function, ['fixtureComponents', 'fixtureAddBulbs', 'fixtureRemoveBulbs'], true)){
 			header('Content-Type: application/json');
 			if($UID === '') throw new InvalidArgumentException('No fixture ID specified.');
@@ -109,6 +121,7 @@
 						'name' => $d['name'] ?? '',
 						'prodtype' => $d['prodtype'] ?? '',
 						'state' => (int)($d['state'] ?? 0),
+						'level' => (int)($d['level'] ?? 0),
 						'offline' => (int)(($d['offline'] ?? 0) == 1)
 					];
 				}
@@ -143,6 +156,7 @@
 			if($function === 'fixtureAddBulbs'){
 				APILog('- fixtureAddBulbs Light Fixture : '.$fixtureId.' (Fixture: '.$fixtureName.') Bulbs: '.implode(',', $bulbs));
 				$result = $fixture->addBulbs($bulbs);
+				clearSystemCache();
 				echo json_encode(['success' => 1, 'fixture' => $fixtureId, 'fx' => $function,
 					'bulbs' => $bulbs, 'return' => $result]);
 				exit;
@@ -151,6 +165,7 @@
 			if($function === 'fixtureRemoveBulbs'){
 				APILog('- fixtureRemoveBulbs Light Fixture : '.$fixtureId.' (Fixture: '.$fixtureName.') Bulbs: '.implode(',', $bulbs));
 				$result = $fixture->removeBulbs($bulbs);
+				clearSystemCache();
 				echo json_encode(['success' => 1, 'fixture' => $fixtureId, 'fx' => $function,
 					'bulbs' => $bulbs, 'deletedFixture' => !empty($result['deleted_fixture']),
 					'return' => $result['response']]);
@@ -182,6 +197,7 @@
 					if(!$light->isOn()) $light->turnOn();
 				}
 			}
+			clearSystemCache();
 			echo json_encode(['success' => 1, 'devices' => count($targets), 'fx' => $function, 'val' => $val]);
 			exit;
 		}
@@ -203,6 +219,7 @@
 			case 'dimby': $result = $target->dimBy($val); break;
 			case 'brightenby': $result = $target->brightenBy($val); break;
 		}
+		clearSystemCache();
 		echo json_encode($type === 'room'
 			? ['room' => $UID, 'fx' => $function, 'val' => $val, 'return' => $result]
 			: [$function => $val, 'device' => $UID, 'return' => $result]);

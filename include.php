@@ -212,7 +212,8 @@ function probeLightingBridges($candidateIPs, $port = null, $timeoutMs = null){
 				$found[] = $handle['ip'];
 			}
 			curl_multi_remove_handle($mh, $handle['ch']);
-			curl_close($handle['ch']);
+			//deprecated
+			//curl_close($handle['ch']);
 		}
 		$handles = array();
 	}

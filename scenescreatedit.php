@@ -38,6 +38,12 @@
 			echo json_encode( array("success" => 1, "scene" => $sceneID, "fx" => $action, "resp" => $array) );
 		}
 		
+		//delete the scene cache
+		$sceneXMLPath =   dirname(__FILE__) . DIRECTORY_SEPARATOR . "scenes.xml";
+		if( ( file_exists( $sceneXMLPath ) == true ) ){
+			unlink( $sceneXMLPath );
+		}
+		
 		
 		exit;
 	}

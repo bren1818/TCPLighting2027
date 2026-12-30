@@ -2,3 +2,7 @@ tests/
 logs/API-Request.log
 system.json
 tcp.ip
+scenes.xml
+system.xml
+tcp.token
+system.json

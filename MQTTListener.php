@@ -39,8 +39,11 @@
  *
  * Home Assistant MQTT discovery:
  *
- *     Every room and device is published as an MQTT light on the discovery
- *     topic homeassistant/light/tcplighting_<type>_<id>/config (retained).
+ *     Every room, device and Light Fixture component device is published as an
+ *     MQTT light on the discovery topic
+ *     homeassistant/light/tcplighting_<type>_<id>/config (retained).
+ *     Room names use the format "TCP Room - Room Name (Room Color)".
+ *     Device names use the format "Room Name TCP - Device Type - Device Name".
  *     State updates are published retained as JSON {"state":"ON","brightness":50}
  *     to tcplighting/state/rooms/<roomId> and tcplighting/state/devices/<deviceId>.
  *     Broker availability is published retained to tcplighting/status.
@@ -845,6 +848,37 @@ class TcpLightingMqttBroker {
 		return $id === '' ? 'unknown' : $id;
 	}
 
+	private function deviceDisplayName($roomName, $deviceType, $deviceName){
+		$roomName = trim((string)$roomName);
+		$deviceType = trim((string)$deviceType);
+		$deviceName = trim((string)$deviceName);
+		if( $deviceType === '' ){ $deviceType = 'Device'; }
+		return ($roomName !== '' ? $roomName.' ' : '').'TCP - '.$deviceType.' - '.$deviceName;
+	}
+
+	private function roomColorName($colorId){
+		$colors = array(
+			0 => 'Black',
+			1 => 'Green',
+			2 => 'Dark Blue',
+			3 => 'Red',
+			4 => 'Yellow',
+			5 => 'Purple',
+			6 => 'Orange',
+			7 => 'Light Blue',
+			8 => 'Pink'
+		);
+		$key = is_numeric($colorId) ? (int)$colorId : -1;
+		return isset($colors[$key]) ? $colors[$key] : '';
+	}
+
+	private function roomDisplayName($roomName, $colorId){
+		$roomName = trim((string)$roomName);
+		$colorName = $this->roomColorName($colorId);
+		if( $colorName === '' ){ return 'TCP Room - '.$roomName; }
+		return 'TCP Room - '.$roomName.' ('.$colorName.')';
+	}
+
 	private function statePayload($on, $brightness){
 		$brightness = max(0, min(100, (int)round($brightness)));
 		if( $on ){
@@ -938,7 +972,9 @@ class TcpLightingMqttBroker {
 		$newTopics = array();
 		$roomCount = 0;
 		$deviceCount = 0;
+		$fixtureDeviceCount = 0;
 		$offlineCount = 0;
+		$publishedDeviceIds = array();
 
 		$this->publishRetained($availabilityTopic, 'online');
 
@@ -948,18 +984,19 @@ class TcpLightingMqttBroker {
 			if( $rid === '' ){ continue; }
 
 			$roomName = isset($room['name']) && trim((string)$room['name']) !== '' ? trim((string)$room['name']) : 'Room '.$rid;
+			$roomFullName = $this->roomDisplayName($roomName, isset($room['colorid']) ? $room['colorid'] : null);
 			$roomOn = (isset($room['state']) ? (float)$room['state'] : 0) > 0;
 			$roomBrightness = isset($room['brightness']) ? (int)$room['brightness'] : 100;
 
 			$configTopic = $discoveryPrefix.'/light/tcplighting_room_'.$this->discoveryObjectId($rid).'/config';
 			$stateTopic = $this->stateTopic('room', $rid);
 			$this->publishRetained($configTopic, $this->discoveryLightConfig(
-				$roomName,
+				$roomFullName,
 				'tcplighting_room_'.$rid,
 				$prefix.'/rooms/'.$rid.'/set',
 				$stateTopic,
 				$availabilityTopic,
-				$roomName.' Room',
+				$roomFullName,
 				$roomName,
 				'Connected by TCP Room'
 			));
@@ -980,7 +1017,8 @@ class TcpLightingMqttBroker {
 				if( $deviceOffline ){ $offlineCount++; }
 
 				$deviceName = isset($device['name']) && trim((string)$device['name']) !== '' ? trim((string)$device['name']) : 'Device '.$did;
-				$fullName = trim($roomName.' '.$deviceName);
+				$deviceType = isset($device['prodtype']) ? trim((string)$device['prodtype']) : '';
+				$fullName = $this->deviceDisplayName($roomName, $deviceType, $deviceName);
 				$deviceOn = isset($device['state']) && ((float)$device['state'] > 0);
 				$deviceBrightness = isset($device['level']) ? (int)$device['level'] : 100;
 				$deviceAvailabilityTopic = $this->deviceAvailabilityTopic($did);
@@ -1003,7 +1041,49 @@ class TcpLightingMqttBroker {
 				$newTopics[] = $configTopic;
 				$newTopics[] = $stateTopic;
 				$newTopics[] = $deviceAvailabilityTopic;
+				$publishedDeviceIds[$did] = true;
 				$deviceCount++;
+
+				//Fixtures are listed as room devices, but their component bulbs
+				//are only returned by DeviceVirtualGetList. Publish each component
+				//as its own device light so it can be controlled from Home Assistant.
+				if( ! isset($device['components']) || ! is_array($device['components']) ){ continue; }
+				foreach( $device['components'] as $component ){
+					if( ! is_array($component) || ! isset($component['id']) ){ continue; }
+					$componentId = (string)$component['id'];
+					if( $componentId === '' || isset($publishedDeviceIds[$componentId]) ){ continue; }
+
+					$componentOffline = isset($component['offline']) && (int)$component['offline'] == 1;
+					if( $componentOffline ){ $offlineCount++; }
+					$componentName = isset($component['name']) && trim((string)$component['name']) !== '' ? trim((string)$component['name']) : 'Device '.$componentId;
+					$componentType = isset($component['prodtype']) ? trim((string)$component['prodtype']) : '';
+					$componentFullName = $this->deviceDisplayName($roomName, $componentType, $componentName);
+					$componentOn = isset($component['state']) && ((float)$component['state'] > 0);
+					$componentBrightness = isset($component['level']) ? (int)$component['level'] : 100;
+					$componentAvailabilityTopic = $this->deviceAvailabilityTopic($componentId);
+
+					$componentConfigTopic = $discoveryPrefix.'/light/tcplighting_device_'.$this->discoveryObjectId($componentId).'/config';
+					$componentStateTopic = $this->stateTopic('device', $componentId);
+					$this->publishRetained($componentConfigTopic, $this->discoveryLightConfig(
+						$componentFullName,
+						'tcplighting_device_'.$componentId,
+						$prefix.'/devices/'.$componentId.'/set',
+						$componentStateTopic,
+						$availabilityTopic,
+						$componentFullName,
+						$roomName,
+						'Connected by TCP Light',
+						$componentAvailabilityTopic
+					));
+					$this->publishRetained($componentAvailabilityTopic, $componentOffline ? 'offline' : 'online');
+					$this->publishRetained($componentStateTopic, $this->statePayload($componentOn, $componentBrightness));
+					$newTopics[] = $componentConfigTopic;
+					$newTopics[] = $componentStateTopic;
+					$newTopics[] = $componentAvailabilityTopic;
+					$publishedDeviceIds[$componentId] = true;
+					$deviceCount++;
+					$fixtureDeviceCount++;
+				}
 			}
 		}
 
@@ -1017,7 +1097,7 @@ class TcpLightingMqttBroker {
 		}
 		$this->savePublishedTopics($newTopics);
 
-		mqttLog('Discovery sync ('.$reason.'): '.$roomCount.' room lights, '.$deviceCount.' device lights'.($offlineCount > 0 ? ' ('.$offlineCount.' offline/unavailable)' : '').($removed > 0 ? ', removed '.$removed.' stale topics' : ''));
+		mqttLog('Discovery sync ('.$reason.'): '.$roomCount.' room lights, '.$deviceCount.' device lights'.($fixtureDeviceCount > 0 ? ' (including '.$fixtureDeviceCount.' fixture devices)' : '').($offlineCount > 0 ? ' ('.$offlineCount.' offline/unavailable)' : '').($removed > 0 ? ', removed '.$removed.' stale topics' : ''));
 	}
 
 	//Apply a successful command to the retained state topic so Home Assistant

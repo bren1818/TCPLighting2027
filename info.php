@@ -221,7 +221,7 @@ if( isset($_REQUEST['did']) && $_REQUEST['did'] != "" ){
 				//level = brightness
 				//state = on or off
 				echo '<p style="display: block !important">'.$device['name'].'</p>';
-				if( $device['offline'] != 1 ){
+				if( isset($device['offline']) && $device['offline'] != 1 ){
 					echo '<button data-device-id="'.$device['did'].'" class="onOffDeviceToggleButton buttonOn">On</button> | <button data-device-id="'.$device['did'].'" class="onOffDeviceToggleButton buttonOff">Off</button>';
 				}
 				echo '<div class="clear"></div>';
@@ -360,8 +360,8 @@ if( isset($_REQUEST['rid']) && $_REQUEST['rid'] != "" ){
 							//state = on or off
 
 							echo '<p style="display: block !important;">'.$device['name'].' <a href="info.php?did='.$device['did'].'"><img src="css/images/info.png"/></a></p>';
-							if( $device['offline'] != 1 ){
-							echo '<button data-device-id="'.$device['did'].'" class="onOffDeviceToggleButton buttonOn">On</button> | <button data-device-id="'.$device['did'].'" class="onOffDeviceToggleButton buttonOff">Off</button>';
+							if( isset($device['offline']) && $device['offline'] != 1 ){
+								echo '<button data-device-id="'.$device['did'].'" class="onOffDeviceToggleButton buttonOn">On</button> | <button data-device-id="'.$device['did'].'" class="onOffDeviceToggleButton buttonOff">Off</button>';
 							}
 							echo '<div class="clear"></div>';
 							echo '<p>Brightness:</p>';

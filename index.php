@@ -51,7 +51,20 @@ if( TOKEN != "" ){
 				$unplugged = 0;
 				foreach($target->lights as $light){
 					$device = $light->data;
-					echo '<div class="'.( (isset($device['offline']) && $device['offline'] == 1) ? 'unplugged' : 'plugged' ).' device '.($device['state'] == 1 ? 'light-on' : 'light-off' ).' '.(($device['prodtype'] ?? "") == 'Light Fixture' ? 'light-fixture' : '' ).'" data-device-id="'.$device['did'].'">'; //power > 0 then enabled 
+					$isFixture = (($device['prodtype'] ?? "") == 'Light Fixture');
+					$fixtureDeviceCount = null;
+					if($isFixture){
+						try {
+							$fixtureDeviceCount = count($bridge->fixture($device['did'], $device)->components());
+						}catch(InvalidArgumentException | BridgeException $e){
+							$fixtureDeviceCount = null;
+						}
+					}
+					$typeLabel = $device['prodtype'];
+					if($isFixture && $fixtureDeviceCount !== null){
+						$typeLabel .= ' - '.$fixtureDeviceCount.' '.($fixtureDeviceCount == 1 ? 'device' : 'devices');
+					}
+					echo '<div class="'.( (isset($device['offline']) && $device['offline'] == 1) ? 'unplugged' : 'plugged' ).' device '.($device['state'] == 1 ? 'light-on' : 'light-off' ).' '.($isFixture ? 'light-fixture' : '' ).'" data-device-id="'.$device['did'].'">'; //power > 0 then enabled 
 						//level = brightness
 						//state = on or off
 						
@@ -61,7 +74,7 @@ if( TOKEN != "" ){
 							echo '<div class="control-button">'.$device["other"]["rcgroup"].'</div>';
 						}								
 						
-						echo '<p class="device-name"><b>'.$device['name'].'</b> ('.$device['prodtype'].') <a href="info.php?did='.$device['did'].'"><img src="css/images/info.png"/></a></p>';
+						echo '<p class="device-name"><b>'.$device['name'].'</b> ('.$typeLabel.') <a href="info.php?did='.$device['did'].'"><img src="css/images/info.png"/></a></p>';
 						echo '<p class="on-off-buttons"><button data-device-id="'.$device['did'].'" class="onOffDeviceToggleButton buttonOn">On</button> | <button data-device-id="'.$device['did'].'" class="onOffDeviceToggleButton buttonOff">Off</button></p>';
 						echo '<p>Brightness:</p>';
 						echo '<div class="device-slider" data-value="'.(isset($device['level']) ? $device['level'] : 100).'" data-device-id="'. $device["did"].'"></div>';

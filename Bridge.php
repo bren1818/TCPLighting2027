@@ -26,31 +26,57 @@ class Bridge {
 	}
 
 	public function command(string $name, array $fields = [], bool $batch = false, &$raw = null): array {
-		$data = '<gip>'.$this->xml(['version' => 1, 'token' => $this->token] + $fields).'</gip>';
-		$params = ['cmd' => $name, 'data' => $data];
-		if($batch){
-			$params = ['cmd' => 'GWRBatch', 'data' => "<gwrcmds><gwrcmd><gcmd>$name</gcmd><gdata>$data</gdata></gwrcmd></gwrcmds>", 'fmt' => 'xml'];
-		}
-		$raw = ($this->transport)(http_build_query($params, '', '&'));
-		if($raw === false || trim($raw) === ''){
-			throw new BridgeException('No response from the lighting bridge.', 502);
-		}
-		$xml = simplexml_load_string($raw, 'SimpleXMLElement', LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
-		if($xml === false){
-			throw new BridgeException('Invalid XML from the lighting bridge.', 502);
-		}
-		//store for cache if $name is RoomGetCarousel
-		if($name == "RoomGetCarousel"){
-			//write out a cache file, only update this if older than 10 mins OR if a change occurred in API call
-			$result = json_decode(json_encode($xml), true);
-			//dirname(__FILE__) . DIRECTORY_SEPARATOR
-			file_put_contents(  dirname(__FILE__) . DIRECTORY_SEPARATOR . "system.json", json_encode($xml) ,  LOCK_EX);
+		
+			$systemXMLPath =   dirname(__FILE__) . DIRECTORY_SEPARATOR . "system.xml";
+			$sceneXMLPath  =   dirname(__FILE__) . DIRECTORY_SEPARATOR . "scenes.xml";
+		
+			if( ($name == "RoomGetCarousel" && ( file_exists( $systemXMLPath ) == true )) || ($name == "SceneGetListDetails" && ( file_exists( $sceneXMLPath ) == true )) 	){
+				if( $name == "RoomGetCarousel"  ){
+					$xml = json_decode( file_get_contents( $systemXMLPath ) );
+				}
+				
+				if( $name == "SceneGetListDetails"  ){
+					$xml = json_decode( file_get_contents( $sceneXMLPath ) );
+				}
+				
+				$result = json_decode(json_encode($xml), true);
+				
+			}else{
+				
+				
+				
+				$data = '<gip>'.$this->xml(['version' => 1, 'token' => $this->token] + $fields).'</gip>';
+				$params = ['cmd' => $name, 'data' => $data];
+				if($batch){
+					$params = ['cmd' => 'GWRBatch', 'data' => "<gwrcmds><gwrcmd><gcmd>$name</gcmd><gdata>$data</gdata></gwrcmd></gwrcmds>", 'fmt' => 'xml'];
+				}
+				$raw = ($this->transport)(http_build_query($params, '', '&'));
+				if($raw === false || trim($raw) === ''){
+					throw new BridgeException('No response from the lighting bridge.', 502);
+				}
+				$xml = simplexml_load_string($raw, 'SimpleXMLElement', LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+				if($xml === false){
+					throw new BridgeException('Invalid XML from the lighting bridge.', 502);
+				}
+				//store for cache if $name is RoomGetCarousel
 			
-		}
+				//write out a cache file, only update this if older than 10 mins OR if a change occurred in API call
+				$result = json_decode(json_encode($xml), true);
+				
+				if($name == "RoomGetCarousel"  ){
+					file_put_contents(  $systemXMLPath , json_encode($xml),  LOCK_EX);
+				}
+				
+				if($name == "SceneGetListDetails"  ){
+					file_put_contents(  $sceneXMLPath , json_encode($xml),  LOCK_EX);
+				}
+				
+			}
+		
 		
 	
 		
-		$result = json_decode(json_encode($xml), true);
+		//$result = json_decode(json_encode($xml), true);
 		if($batch && !isset($result['gwrcmd'])){
 			throw new BridgeException('GWR command not returned. Check the bridge token.', 401);
 		}
@@ -252,8 +278,9 @@ class Light extends LightingTarget {
 	public function state(): array {
 		$d = $this->data;
 		$offline = (int)(($d['offline'] ?? 0) == 1);
-		$state = ['id' => $d['did'], 'name' => $d['name'] ?? '', 'level' => (int)($d['level'] ?? 0),
-			'state' => $d['state'] ?? '0', 'offline' => $offline, 'online' => 1 - $offline];
+		$state = ['id' => $d['did'], 'name' => $d['name'] ?? '', 'prodtype' => $d['prodtype'] ?? '',
+			'level' => (int)($d['level'] ?? 0), 'state' => $d['state'] ?? '0',
+			'offline' => $offline, 'online' => 1 - $offline];
 		if(!empty($d['other']['rcgroup'])) $state['buttonNum'] = $d['other']['rcgroup'];
 		return $state;
 	}
@@ -382,7 +409,16 @@ class Room extends LightingTarget {
 		$devices = [];
 		$on = 0;
 		foreach($this->lights as $light){
-			$devices[] = $light->state();
+			$deviceState = $light->state();
+			if(($deviceState['prodtype'] ?? '') === 'Light Fixture'){
+				$components = [];
+				$fixture = $this->bridge->fixture((string)$light->data['did'], $light->data);
+				foreach($fixture->components() as $component){
+					$components[] = $component->state();
+				}
+				$deviceState['components'] = $components;
+			}
+			$devices[] = $deviceState;
 			$on += (int)$light->isOn();
 		}
 		$count = count($devices);
