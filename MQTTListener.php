@@ -42,8 +42,11 @@
  *     Every room, device and Light Fixture component device is published as an
  *     MQTT light on the discovery topic
  *     homeassistant/light/tcplighting_<type>_<id>/config (retained).
- *     Room names use the format "TCP Room - Room Name (Room Color)".
- *     Device names use the format "Room Name TCP - Device Type - Device Name".
+ *     Names use the formats:
+ *       Rooms:                "TCP - Room Name (Room Color)"
+ *       Devices:              "TCP - Room Name - Device Name"
+ *       Light Fixtures:       "TCP - Fixture - Fixture Name (Device Count)"
+ *       Fixture Devices:      "TCP - Fixture Name (Device Count) -> Device Name"
  *     State updates are published retained as JSON {"state":"ON","brightness":50}
  *     to tcplighting/state/rooms/<roomId> and tcplighting/state/devices/<deviceId>.
  *     Broker availability is published retained to tcplighting/status.
@@ -848,12 +851,18 @@ class TcpLightingMqttBroker {
 		return $id === '' ? 'unknown' : $id;
 	}
 
-	private function deviceDisplayName($roomName, $deviceType, $deviceName){
+	private function deviceDisplayName($roomName, $deviceName){
 		$roomName = trim((string)$roomName);
-		$deviceType = trim((string)$deviceType);
 		$deviceName = trim((string)$deviceName);
-		if( $deviceType === '' ){ $deviceType = 'Device'; }
-		return ($roomName !== '' ? $roomName.' ' : '').'TCP - '.$deviceType.' - '.$deviceName;
+		return 'TCP - '.($roomName !== '' ? $roomName.' - ' : '').$deviceName;
+	}
+
+	private function fixtureDisplayName($fixtureName, $componentCount){
+		return 'TCP - Fixture - '.trim((string)$fixtureName).' ('.(int)$componentCount.')';
+	}
+
+	private function fixtureComponentDisplayName($fixtureName, $componentCount, $componentName){
+		return 'TCP - '.trim((string)$fixtureName).' ('.(int)$componentCount.') -> '.trim((string)$componentName);
 	}
 
 	private function roomColorName($colorId){
@@ -875,8 +884,8 @@ class TcpLightingMqttBroker {
 	private function roomDisplayName($roomName, $colorId){
 		$roomName = trim((string)$roomName);
 		$colorName = $this->roomColorName($colorId);
-		if( $colorName === '' ){ return 'TCP Room - '.$roomName; }
-		return 'TCP Room - '.$roomName.' ('.$colorName.')';
+		if( $colorName === '' ){ return 'TCP - '.$roomName; }
+		return 'TCP - '.$roomName.' ('.$colorName.')';
 	}
 
 	private function statePayload($on, $brightness){
@@ -1018,7 +1027,9 @@ class TcpLightingMqttBroker {
 
 				$deviceName = isset($device['name']) && trim((string)$device['name']) !== '' ? trim((string)$device['name']) : 'Device '.$did;
 				$deviceType = isset($device['prodtype']) ? trim((string)$device['prodtype']) : '';
-				$fullName = $this->deviceDisplayName($roomName, $deviceType, $deviceName);
+				$isFixture = ($deviceType === 'Light Fixture');
+				$componentCount = isset($device['components']) && is_array($device['components']) ? count($device['components']) : 0;
+				$fullName = $isFixture ? $this->fixtureDisplayName($deviceName, $componentCount) : $this->deviceDisplayName($roomName, $deviceName);
 				$deviceOn = isset($device['state']) && ((float)$device['state'] > 0);
 				$deviceBrightness = isset($device['level']) ? (int)$device['level'] : 100;
 				$deviceAvailabilityTopic = $this->deviceAvailabilityTopic($did);
@@ -1056,8 +1067,7 @@ class TcpLightingMqttBroker {
 					$componentOffline = isset($component['offline']) && (int)$component['offline'] == 1;
 					if( $componentOffline ){ $offlineCount++; }
 					$componentName = isset($component['name']) && trim((string)$component['name']) !== '' ? trim((string)$component['name']) : 'Device '.$componentId;
-					$componentType = isset($component['prodtype']) ? trim((string)$component['prodtype']) : '';
-					$componentFullName = $this->deviceDisplayName($roomName, $componentType, $componentName);
+					$componentFullName = $this->fixtureComponentDisplayName($deviceName, $componentCount, $componentName);
 					$componentOn = isset($component['state']) && ((float)$component['state'] > 0);
 					$componentBrightness = isset($component['level']) ? (int)$component['level'] : 100;
 					$componentAvailabilityTopic = $this->deviceAvailabilityTopic($componentId);
