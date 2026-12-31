@@ -846,6 +846,24 @@ class TcpLightingMqttBroker {
 		return $prefix.'/status/devices/'.$uid;
 	}
 
+	private function roomAvailabilityTopic($uid){
+		$prefix = trim(MQTT_TOPIC_PREFIX, '/');
+		if( $prefix === '' ){ $prefix = 'tcplighting'; }
+		return $prefix.'/status/rooms/'.$uid;
+	}
+
+	private function roomIsOffline($devices){
+		if( ! is_array($devices) || sizeof($devices) === 0 ){ return false; }
+		$count = 0;
+		$offline = 0;
+		foreach( $devices as $device ){
+			if( ! is_array($device) || ! isset($device['id']) ){ continue; }
+			$count++;
+			if( isset($device['offline']) && (int)$device['offline'] == 1 ){ $offline++; }
+		}
+		return $count > 0 && $offline === $count;
+	}
+
 	private function discoveryObjectId($value){
 		$id = preg_replace('/[^A-Za-z0-9_-]/', '_', (string)$value);
 		return $id === '' ? 'unknown' : $id;
@@ -983,6 +1001,7 @@ class TcpLightingMqttBroker {
 		$deviceCount = 0;
 		$fixtureDeviceCount = 0;
 		$offlineCount = 0;
+		$offlineRoomCount = 0;
 		$publishedDeviceIds = array();
 
 		$this->publishRetained($availabilityTopic, 'online');
@@ -996,6 +1015,10 @@ class TcpLightingMqttBroker {
 			$roomFullName = $this->roomDisplayName($roomName, isset($room['colorid']) ? $room['colorid'] : null);
 			$roomOn = (isset($room['state']) ? (float)$room['state'] : 0) > 0;
 			$roomBrightness = isset($room['brightness']) ? (int)$room['brightness'] : 100;
+			$roomDevices = isset($room['devices']) && is_array($room['devices']) ? $room['devices'] : array();
+			$roomOffline = $this->roomIsOffline($roomDevices);
+			if( $roomOffline ){ $offlineRoomCount++; }
+			$roomAvailabilityTopic = $this->roomAvailabilityTopic($rid);
 
 			$configTopic = $discoveryPrefix.'/light/tcplighting_room_'.$this->discoveryObjectId($rid).'/config';
 			$stateTopic = $this->stateTopic('room', $rid);
@@ -1007,15 +1030,18 @@ class TcpLightingMqttBroker {
 				$availabilityTopic,
 				$roomFullName,
 				$roomName,
-				'Connected by TCP Room'
+				'Connected by TCP Room',
+				$roomAvailabilityTopic
 			));
+			$this->publishRetained($roomAvailabilityTopic, $roomOffline ? 'offline' : 'online');
 			$this->publishRetained($stateTopic, $this->statePayload($roomOn, $roomBrightness));
 			$newTopics[] = $configTopic;
 			$newTopics[] = $stateTopic;
+			$newTopics[] = $roomAvailabilityTopic;
 			$roomCount++;
 
-			if( ! isset($room['devices']) || ! is_array($room['devices']) ){ continue; }
-			foreach( $room['devices'] as $device ){
+			if( ! $roomDevices ){ continue; }
+			foreach( $roomDevices as $device ){
 				if( ! is_array($device) || ! isset($device['id']) ){ continue; }
 				$did = (string)$device['id'];
 				if( $did === '' ){ continue; }
@@ -1107,7 +1133,11 @@ class TcpLightingMqttBroker {
 		}
 		$this->savePublishedTopics($newTopics);
 
-		mqttLog('Discovery sync ('.$reason.'): '.$roomCount.' room lights, '.$deviceCount.' device lights'.($fixtureDeviceCount > 0 ? ' (including '.$fixtureDeviceCount.' fixture devices)' : '').($offlineCount > 0 ? ' ('.$offlineCount.' offline/unavailable)' : '').($removed > 0 ? ', removed '.$removed.' stale topics' : ''));
+		$offlineParts = array();
+		if( $offlineCount > 0 ){ $offlineParts[] = $offlineCount.' offline devices'; }
+		if( $offlineRoomCount > 0 ){ $offlineParts[] = $offlineRoomCount.' offline rooms'; }
+		$offlineSummary = $offlineParts ? ' ('.implode(', ', $offlineParts).')' : '';
+		mqttLog('Discovery sync ('.$reason.'): '.$roomCount.' room lights, '.$deviceCount.' device lights'.($fixtureDeviceCount > 0 ? ' (including '.$fixtureDeviceCount.' fixture devices)' : '').$offlineSummary.($removed > 0 ? ', removed '.$removed.' stale topics' : ''));
 	}
 
 	//Apply a successful command to the retained state topic so Home Assistant

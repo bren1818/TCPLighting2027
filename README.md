@@ -81,7 +81,7 @@ Rooms and devices are announced as MQTT lights (`homeassistant/light/tcplighting
 - Light Fixtures: `TCP - Fixture - <Fixture Name> (<Fixture Device Count>)`
 - Fixture devices: `TCP - <Fixture Name> (<Fixture Device Count>) -> <Device Name>`
 
-Light Fixture component bulbs are also announced as device lights using their own device ID. State topics are `tcplighting/state/rooms/<id>` and `tcplighting/state/devices/<id>`; broker availability is `tcplighting/status`. Discovery can be tuned with `MQTT_DISCOVERY_ENABLED`, `MQTT_DISCOVERY_PREFIX` and `MQTT_DISCOVERY_INTERVAL` in `.env` (or before `MQTTListener.php` loads the defaults).
+Light Fixture component bulbs are also announced as device lights using their own device ID. State topics are `tcplighting/state/rooms/<id>` and `tcplighting/state/devices/<id>`; broker availability is `tcplighting/status`, per-device availability is `tcplighting/status/devices/<id>`, and per-room availability is `tcplighting/status/rooms/<id>` (a room is marked offline when all of its devices are offline). Discovery can be tuned with `MQTT_DISCOVERY_ENABLED`, `MQTT_DISCOVERY_PREFIX` and `MQTT_DISCOVERY_INTERVAL` in `.env` (or before `MQTTListener.php` loads the defaults).
 
 ### Broker not listening: Apache / XAMPP setup
 
